@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DNA Barcode Generator + Species Finder</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #eef2f7;
+      padding: 20px;
+    }
+    input, button, select {
+      padding: 10px;
+      margin: 10px;
+      font-size: 16px;
+    }
+    canvas {
+      margin-top: 20px;
+      border: 2px solid #333;
+      background: white;
+      max-width: 100%;
+    }
+    #result, #reverseResult {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #222;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🧬 DNA Barcode Generator + Species Finder</h1>
+
+  <p><b>1. Enter DNA sequence</b></p>
+  <input type="text" id="dnaInput" placeholder="Example: ATGCGTACGTTAG" size="50">
+  <br>
+  <button id="analyzeBtn">Analyze DNA</button>
+
+  <canvas id="barcodeCanvas" width="800" height="180"></canvas>
+  <div id="result">Species: -</div>
+
+  <hr>
+
+  <p><b>2. Select species to get DNA barcode</b></p>
+
+  <select id="speciesInput">
+    <option value="">-- Select Species --</option>
+  </select>
+  <br>
+  <button id="findDNA">Get DNA Code</button>
+
+  <div id="reverseResult">DNA Code: -</div>
+
+  <script>
+    document.getElementById("analyzeBtn").addEventListener("click", processDNA);
+    document.getElementById("findDNA").addEventListener("click", findDNA);
+
+    const speciesDB = [
+      {seq:"ATGCTAGCTA", name:"Human"}, {seq:"GGCATCGTAA", name:"Cat"}, {seq:"TTACGGAACC", name:"Dog"},
+      {seq:"CCGTAAGGTT", name:"Cow"}, {seq:"GGATCCGATA", name:"Chicken"}, {seq:"ATCGTAGGCA", name:"Lion"},
+      {seq:"GGTACCGTTA", name:"Tiger"}, {seq:"TTGACCGGAA", name:"Elephant"}, {seq:"CCGTAGTTAA", name:"Horse"},
+      {seq:"GGGTTTCCAA", name:"Goat"}, {seq:"ATATCGCGTA", name:"Sheep"}, {seq:"CGTACGATTA", name:"Pig"},
+      {seq:"GATCGTACGA", name:"Rabbit"}, {seq:"TTTTGGCCAA", name:"Deer"}, {seq:"AACCGGTATA", name:"Monkey"},
+      {seq:"GGCCAATTGG", name:"Chimpanzee"}, {seq:"TTGGCCAACC", name:"Gorilla"}, {seq:"ATGCGCGCTA", name:"Zebra"},
+      {seq:"CGTAGGCTAA", name:"Kangaroo"}, {seq:"GGCCTTAAGG", name:"Koala"}, {seq:"TTACCGGTTA", name:"Panda"},
+      {seq:"CCGGTTAAAC", name:"Fox"}, {seq:"GATTACCGGA", name:"Wolf"}, {seq:"TTGGAACTGA", name:"Bear"},
+      {seq:"CCATGGTTAA", name:"Leopard"}, {seq:"GGTTCCAAGG", name:"Cheetah"}, {seq:"ATCGATCGAA", name:"Hyena"},
+      {seq:"GGCATTAACC", name:"Otter"}, {seq:"TTAGGCCATA", name:"Seal"}, {seq:"CCGGAATTGG", name:"Whale"},
+      {seq:"GGATTAACCG", name:"Dolphin"}, {seq:"TTCCGGAACT", name:"Shark"}, {seq:"CCAATTGGCC", name:"Fish"},
+      {seq:"GGTTAACTGG", name:"Frog"}, {seq:"TTGGCCAATT", name:"Snake"}, {seq:"CCGTAATTGG", name:"Lizard"},
+      {seq:"GGCCAATTAA", name:"Crocodile"}, {seq:"TTAAACCGGT", name:"Turtle"}, {seq:"CCGGTTTTAA", name:"Eagle"},
+      {seq:"GGTTCCAATT", name:"Parrot"}, {seq:"TTCCAAGGTT", name:"Owl"}, {seq:"CCAAGGTTCC", name:"Pigeon"},
+      {seq:"GGTTCCAACC", name:"Crow"}, {seq:"TTGGCCAAGG", name:"Peacock"}, {seq:"CCAATTGGTT", name:"Duck"},
+      {seq:"GGCCAATTCC", name:"Swan"}, {seq:"TTGGCCAAGT", name:"Penguin"}, {seq:"CCGGTTAACC", name:"Bat"},
+      {seq:"GGTTCCAAGT", name:"Rat"}, {seq:"TTCCAAGGTA", name:"Mouse"}
+    ];
+
+    // Populate dropdown
+    const speciesDropdown = document.getElementById("speciesInput");
+    speciesDB.forEach(item => {
+      const option = document.createElement("option");
+      option.value = item.name;
+      option.textContent = item.name;
+      speciesDropdown.appendChild(option);
+    });
+
+    function processDNA() {
+      const dna = document.getElementById("dnaInput").value.trim().toUpperCase();
+      const canvas = document.getElementById("barcodeCanvas");
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!dna) {
+        alert("Enter DNA sequence");
+        document.getElementById("result").innerText = "Species: -";
+        return;
+      }
+
+      const colors = { A:'#e74c3c', T:'#3498db', G:'#2ecc71', C:'#f1c40f' };
+
+      for (let i = 0; i < dna.length; i++) {
+        if (!colors[dna[i]]) {
+          alert("Only A,T,G,C allowed");
+          document.getElementById("result").innerText = "Species: -";
+          return;
+        }
+      }
+
+      const barWidth = canvas.width / Math.max(dna.length, 1);
+      for (let i = 0; i < dna.length; i++) {
+        ctx.fillStyle = colors[dna[i]];
+        ctx.fillRect(i * barWidth, 0, barWidth, canvas.height);
+      }
+
+      let bestMatch = "Not Identified";
+      let bestScore = 0;
+
+      speciesDB.forEach(item => {
+        let match = 0;
+        let minLen = Math.min(dna.length, item.seq.length);
+
+        if (minLen === 0) return;
+
+        for (let i = 0; i < minLen; i++) {
+          if (dna[i] === item.seq[i]) match++;
+        }
+
+        let score = (match / minLen) * 100;
+
+        if (score > bestScore && score >= 60) {
+          bestScore = score;
+          bestMatch = item.name + " (" + score.toFixed(1) + "%)";
+        }
+      });
+
+      document.getElementById("result").innerText = "Species: " + bestMatch;
+    }
+
+    function findDNA() {
+      const selectedSpecies = document.getElementById("speciesInput").value;
+
+      if (!selectedSpecies) {
+        alert("Please select a species");
+        return;
+      }
+
+      const match = speciesDB.find(item => item.name === selectedSpecies);
+
+      if (match) {
+        document.getElementById("reverseResult").innerText =
+          "DNA Code: " + match.seq;
+      } else {
+        document.getElementById("reverseResult").innerText =
+          "DNA Code: Not Found";
+      }
+    }
+  </script>
+
+</body>
+</html>
